@@ -140,26 +140,6 @@ public class FocusRepository {
         == 1;
   }
 
-  public boolean edit(String w, FocusSession s, Instant start, Instant end) {
-    if (jdbc.update(
-            "UPDATE focus_sessions SET started_at=?,ended_at=?,revision=revision+1 WHERE"
-                + " workspace=? AND id=? AND revision=? AND state='completed'",
-            start.toString(),
-            end.toString(),
-            w,
-            s.id(),
-            s.revision())
-        != 1) return false;
-    jdbc.update("DELETE FROM focus_segments WHERE session_id=?", s.id());
-    jdbc.update(
-        "INSERT INTO focus_segments VALUES(?,?,?,?)",
-        UUID.randomUUID().toString(),
-        s.id(),
-        start.toString(),
-        end.toString());
-    return true;
-  }
-
   public boolean delete(String w, FocusSession s) {
     return jdbc.update(
             "DELETE FROM focus_sessions WHERE workspace=? AND id=? AND revision=? AND"

@@ -52,7 +52,9 @@ public class PreferencesService {
                 "sidebarCollapsed",
                 "false",
                 "glassTransparency",
-                "0"));
+                "0",
+                "weeklyPlanning",
+                "false"));
     jdbc.query(
         "SELECT key,value FROM preferences",
         (org.springframework.jdbc.core.RowCallbackHandler)
@@ -62,7 +64,7 @@ public class PreferencesService {
 
   @Transactional
   public Map<String, String> update(Map<String, String> input) {
-    if (input.isEmpty() || input.size() > 6) invalid();
+    if (input.isEmpty() || input.size() > 7) invalid();
     for (var entry : input.entrySet()) {
       String value = entry.getValue();
       if (value == null) invalid();
@@ -70,7 +72,7 @@ public class PreferencesService {
         case "theme" -> {
           if (!THEMES.contains(value)) invalid();
         }
-        case "sidebarCollapsed" -> {
+        case "sidebarCollapsed", "weeklyPlanning" -> {
           if (!Set.of("true", "false").contains(value)) invalid();
         }
         case "language" -> {

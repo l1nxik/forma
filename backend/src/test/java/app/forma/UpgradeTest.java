@@ -46,6 +46,57 @@ class UpgradeTest {
         jdbc.queryForObject(
             "SELECT task_id FROM day_plan_items WHERE date='2026-11-15'", String.class));
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM task_status_history", Integer.class));
-    assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM schema_migrations", Integer.class));
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM schema_migrations", Integer.class));
+  }
+
+  @Test
+  void upgradesV3WithoutChangingExistingApplicationRows() throws Exception {
+    var source = new DriverManagerDataSource("jdbc:sqlite:" + directory.resolve("v3.sqlite"));
+    var jdbc = new JdbcTemplate(source);
+    jdbc.execute("PRAGMA foreign_keys=ON");
+    jdbc.execute(
+        "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,checksum TEXT NOT"
+            + " NULL,applied_at TEXT NOT NULL)");
+    var scripts =
+        java.util.List.of(
+            "V001__tasks.sql", "V002__planning_focus.sql", "V003__project_hierarchy.sql");
+    for (int i = 0; i < scripts.size(); i++) {
+      var sql =
+          new ClassPathResource("db/migration/" + scripts.get(i))
+              .getContentAsString(StandardCharsets.UTF_8);
+      for (var statement : sql.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+      jdbc.update(
+          "INSERT INTO schema_migrations VALUES(?,?,?)",
+          i + 1,
+          HexFormat.of()
+              .formatHex(
+                  MessageDigest.getInstance("SHA-256")
+                      .digest(sql.getBytes(StandardCharsets.UTF_8))),
+          "2026-11-15T00:00:00Z");
+    }
+    jdbc.update(
+        "INSERT INTO"
+            + " tasks(id,workspace,title,notes,priority,completed,estimate_minutes,created_at,updated_at,revision)"
+            + " VALUES('existing','personal','Keep title','Keep"
+            + " notes','high',0,35,'2026-11-15T00:00:00Z','2026-11-15T00:00:00Z',7)");
+    jdbc.update("INSERT INTO day_plans VALUES('personal','2026-11-16',3,'2026-11-15T00:00:00Z')");
+    jdbc.update("INSERT INTO day_plan_items VALUES('personal','2026-11-16','existing',0)");
+    jdbc.update("INSERT INTO preferences VALUES('theme','monokai')");
+    var taskBefore = jdbc.queryForMap("SELECT * FROM tasks");
+    var plansBefore = jdbc.queryForList("SELECT * FROM day_plans");
+    var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+    new Migrations(jdbc, tx);
+    var taskAfter = jdbc.queryForMap("SELECT * FROM tasks");
+    assertEquals("[]", taskAfter.remove("checklist_json"));
+    assertEquals(taskBefore, taskAfter);
+    assertEquals(plansBefore, jdbc.queryForList("SELECT * FROM day_plans"));
+    assertEquals(
+        "existing", jdbc.queryForObject("SELECT task_id FROM day_plan_items", String.class));
+    assertEquals(
+        "monokai",
+        jdbc.queryForObject("SELECT value FROM preferences WHERE key='theme'", String.class));
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM schema_migrations", Integer.class));
+    new Migrations(jdbc, tx);
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM schema_migrations", Integer.class));
   }
 }

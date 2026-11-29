@@ -25,6 +25,7 @@ public class ApiErrors {
 
   @ExceptionHandler({
     MethodArgumentNotValidException.class,
+    org.springframework.web.bind.MissingServletRequestParameterException.class,
     HttpMessageNotReadableException.class,
     IllegalArgumentException.class,
     java.time.DateTimeException.class
@@ -32,6 +33,14 @@ public class ApiErrors {
   ResponseEntity<?> invalid(Exception e) {
     return ResponseEntity.badRequest()
         .body(Map.of("code", "validation", "message", "Check the title, dates and field values."));
+  }
+
+  @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+  ResponseEntity<?> unsupportedMethod(Exception e) {
+    return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+        .body(
+            Map.of(
+                "code", "request.methodNotAllowed", "message", "This operation is not available."));
   }
 
   @ExceptionHandler(Exception.class)

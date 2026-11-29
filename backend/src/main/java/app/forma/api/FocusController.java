@@ -41,20 +41,13 @@ public class FocusController {
     return service.transition(workspace, id, action, input.revision());
   }
 
-  @PutMapping("/{id}")
-  public FocusSession edit(
-      @RequestParam(defaultValue = "personal") String workspace,
-      @PathVariable String id,
-      @Valid @RequestBody EditInput input) {
-    return service.edit(workspace, id, input.startedAt(), input.endedAt(), input.revision());
-  }
-
   @DeleteMapping("/{id}")
   public Map<String, Boolean> delete(
       @RequestParam(defaultValue = "personal") String workspace,
       @PathVariable String id,
-      @RequestParam long revision) {
-    service.delete(workspace, id, revision);
+      @RequestParam long revision,
+      @RequestParam String zone) {
+    service.delete(workspace, id, revision, ZoneId.of(zone));
     return Map.of("deleted", true);
   }
 
@@ -74,7 +67,4 @@ public class FocusController {
       Integer targetSeconds) {}
 
   public record Revision(@Min(0) long revision) {}
-
-  public record EditInput(
-      @NotNull Instant startedAt, @NotNull Instant endedAt, @Min(0) long revision) {}
 }

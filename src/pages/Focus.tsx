@@ -7,7 +7,7 @@ import type { FocusSession } from '../api/client';
 import { useI18n, elapsedClock } from '../i18n';
 import { useElapsed } from '../state/useElapsed';
 import { SessionHistory } from '../components/focus/SessionHistory';
-import { SessionEditor } from '../components/focus/SessionEditor';
+import { SessionDeleteDialog } from '../components/focus/SessionDeleteDialog';
 import { Statistics } from '../components/focus/Statistics';
 export function Focus({ data, today }: { data: AppData; today: string }) {
   const { t, duration } = useI18n();
@@ -16,7 +16,7 @@ export function Focus({ data, today }: { data: AppData; today: string }) {
   const [tab, setTab] = useState<'timer' | 'statistics'>('timer'),
     [project, setProject] = useState(''),
     [task, setTask] = useState(''),
-    [editing, setEditing] = useState<FocusSession | null>(null),
+    [deleting, setDeleting] = useState<FocusSession | null>(null),
     [breakMinutes, setBreakMinutes] = useState(Number(data.preferences.breakMinutes));
   useEffect(
     () => setBreakMinutes(Number(data.preferences.breakMinutes)),
@@ -227,13 +227,16 @@ export function Focus({ data, today }: { data: AppData; today: string }) {
             sessions={snapshot.focus.sessions}
             projects={snapshot.projects}
             busy={data.pending}
-            onEdit={setEditing}
+            today={today}
+            onDelete={setDeleting}
           />
         </>
       ) : (
         <Statistics data={data} today={today} />
       )}{' '}
-      {editing && <SessionEditor session={editing} data={data} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <SessionDeleteDialog session={deleting} data={data} onClose={() => setDeleting(null)} />
+      )}
     </main>
   );
 }

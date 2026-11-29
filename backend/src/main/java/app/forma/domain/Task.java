@@ -1,6 +1,7 @@
 package app.forma.domain;
 
 import java.time.*;
+import java.util.List;
 
 public record Task(
     String id,
@@ -15,4 +16,5 @@ public record Task(
     Instant updatedAt,
     Instant completedAt,
     long revision,
-    String projectId) {}
+    String projectId,
+    List<ChecklistItem> checklist) {}

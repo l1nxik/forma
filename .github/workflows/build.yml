@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '25.0.5.1+2'
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
@@ -62,6 +62,21 @@ jobs:
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - name: Test backend and package desktop app
         run: npm run package:desktop
+      - name: Smoke test the installed Windows preview
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-Item release.noindex/Forma_*_x64-setup.exe
+          $installDir = Join-Path $env:RUNNER_TEMP 'forma-install-check'
+          $process = Start-Process $installer.FullName -ArgumentList "/S /D=$installDir" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer exited with code $($process.ExitCode)" }
+          if (!(Test-Path "$installDir/backend/notices/Forma-MIT.txt")) {
+            throw 'The installer did not include the dependency notices.'
+          }
+          $dataFiles = Get-ChildItem $installDir -Recurse -File |
+            Where-Object Name -Match '\.(sqlite3?|db)(-|$)|\.log$'
+          if ($dataFiles) { throw 'Unexpected data or log files in installed package.' }
+          python scripts/smoke-backend.py "$installDir/backend" --launcher "$installDir/forma-backend.exe"
       - name: Upload backend failure reports
         if: failure()
         uses: actions/upload-artifact@v7

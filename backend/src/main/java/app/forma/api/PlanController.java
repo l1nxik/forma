@@ -23,6 +23,12 @@ public class PlanController {
     return service.get(workspace, date);
   }
 
+  @GetMapping("/week")
+  public List<DayPlan> week(
+      @RequestParam(defaultValue = "personal") String workspace, @PathVariable LocalDate date) {
+    return service.week(workspace, date);
+  }
+
   @PutMapping
   public DayPlan save(
       @RequestParam(defaultValue = "personal") String workspace,

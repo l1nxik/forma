@@ -1,6 +1,8 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 & "$PSScriptRoot/prepare-backend.ps1"
+& python scripts/prepare-notices.py
+if ($LASTEXITCODE -ne 0) { throw 'Dependency notice collection failed.' }
 & python scripts/smoke-backend.py src-tauri/resources/backend --launcher src-tauri/binaries/forma-backend-x86_64-pc-windows-msvc.exe
 if ($LASTEXITCODE -ne 0) { throw 'Packaged backend smoke test failed.' }
 & npm.cmd run desktop:build

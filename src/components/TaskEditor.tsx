@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { inputOf, type Project, type Task, type TaskInput } from '../api/client';
 import { useI18n } from '../i18n';
 import { Dialog } from './Dialog';
+import { ChecklistEditor } from './ChecklistEditor';
 export function TaskEditor({
   task,
   projectId,
@@ -25,6 +26,7 @@ export function TaskEditor({
 }) {
   const { t } = useI18n();
   const [confirm, setConfirm] = useState(confirmDelete);
+  const [checklistDraft, setChecklistDraft] = useState('');
   const [form, setForm] = useState<TaskInput>(
     task
       ? inputOf(task)
@@ -38,13 +40,20 @@ export function TaskEditor({
           estimateMinutes: 0,
           revision: 0,
           projectId,
+          checklist: [],
         },
   );
   const field = <K extends keyof TaskInput>(key: K, value: TaskInput[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (await onSave({ ...form, title: form.title.trim() }, task?.id)) onClose();
+    const checklist = checklistDraft.trim()
+      ? [
+          ...form.checklist,
+          { id: crypto.randomUUID(), title: checklistDraft.trim(), completed: false },
+        ]
+      : form.checklist;
+    if (await onSave({ ...form, title: form.title.trim(), checklist }, task?.id)) onClose();
   };
   return (
     <Dialog title={task ? t('task.title') : t('common.newTask')} onClose={onClose} wide busy={busy}>
@@ -73,6 +82,13 @@ export function TaskEditor({
           value={form.notes}
           onChange={(e) => field('notes', e.target.value)}
           disabled={busy}
+        />
+        <ChecklistEditor
+          items={form.checklist}
+          draft={checklistDraft}
+          onDraftChange={setChecklistDraft}
+          busy={busy}
+          onChange={(items) => field('checklist', items)}
         />
         <div className="form-grid">
           <label>
@@ -156,7 +172,12 @@ export function TaskEditor({
           <button type="button" className="button secondary" disabled={busy} onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button className="button primary" disabled={busy || !form.title.trim()}>
+          <button
+            className="button primary"
+            disabled={
+              busy || !form.title.trim() || form.checklist.some((item) => !item.title.trim())
+            }
+          >
             {busy ? t('common.saving') : task ? t('common.save') : t('task.create')}
           </button>
         </div>

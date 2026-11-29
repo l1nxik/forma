@@ -31,6 +31,15 @@ public class PlanService {
     return plans.get(TaskService.workspace(workspace), date);
   }
 
+  @Transactional(readOnly = true)
+  public List<DayPlan> week(String workspace, LocalDate date) {
+    TaskService.workspace(workspace);
+    LocalDate monday = date.minusDays(date.getDayOfWeek().getValue() - 1);
+    return java.util.stream.IntStream.range(0, 7)
+        .mapToObj(day -> plans.get(workspace, monday.plusDays(day)))
+        .toList();
+  }
+
   @Transactional
   public DayPlan save(
       String workspace, LocalDate date, long expectedRevision, List<String> taskIds) {

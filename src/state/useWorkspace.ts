@@ -20,6 +20,7 @@ const defaults: Preferences = {
   breakMinutes: '5',
   sidebarCollapsed: 'false',
   glassTransparency: '0',
+  weeklyPlanning: 'false',
 };
 export function useWorkspace(date: string) {
   const [ready, setReady] = useState(false),

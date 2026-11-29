@@ -9,6 +9,7 @@ export interface TaskActions {
   onToggle: (task: Task) => void;
   onMenu: (task: Task, x: number, y: number) => void;
   onFocus: (task: Task) => void;
+  onChecklist: (task: Task, itemId: string) => void;
 }
 export function TaskList({
   tasks,
@@ -44,6 +45,7 @@ export function TaskList({
       onToggle={() => actions.onToggle(task)}
       onMenu={(x, y) => actions.onMenu(task, x, y)}
       onFocus={() => actions.onFocus(task)}
+      onChecklist={(itemId) => actions.onChecklist(task, itemId)}
     />
   );
   if (!tasks.length) return <>{empty}</>;

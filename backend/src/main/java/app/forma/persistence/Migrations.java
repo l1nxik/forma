@@ -12,9 +12,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
 public class Migrations {
-  public static final int CURRENT_VERSION = 3;
+  public static final int CURRENT_VERSION = 4;
   private static final List<String> MIGRATIONS =
-      List.of("V001__tasks.sql", "V002__planning_focus.sql", "V003__project_hierarchy.sql");
+      List.of(
+          "V001__tasks.sql",
+          "V002__planning_focus.sql",
+          "V003__project_hierarchy.sql",
+          "V004__task_checklists.sql");
 
   public Migrations(JdbcTemplate jdbc, TransactionTemplate tx) throws Exception {
     jdbc.execute(

@@ -20,10 +20,14 @@ Exact resolved versions are recorded in `package-lock.json`, `src-tauri/Cargo.lo
 | Xerial SQLite JDBC             | https://github.com/xerial/sqlite-jdbc          |
 | Eclipse Temurin / OpenJDK      | https://adoptium.net/ and https://openjdk.org/ |
 
-Other dependencies have their own notices. Source archives and installed packages contain upstream license files; Java dependency JARs also contain license/notice metadata where supplied by their publishers.
+Installed packages include the Forma license, upstream license files and a versioned dependency index under `backend/notices/`. Java dependency JARs retain their own notices.
+
+HikariCP 6.3.3, Hibernate Validator 8.0.3.Final, Jakarta Validation API 3.0.2, JBoss Logging 3.6.1.Final and SnakeYAML 2.4 are licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). A copy of the license is included in the bundled notices.
+
+Logback 1.5.20 is distributed here under the [Eclipse Public License 1.0](https://www.eclipse.org/legal/epl-v10.html). Its [corresponding source](https://github.com/qos-ch/logback/tree/v_1.5.20) and [upstream notices](licenses/logback-LICENSE.txt) are available separately.
 
 ## Bundled Java
 
-Packaging builds a reduced runtime from the selected local JDK using `jlink`. CI selects Eclipse Temurin 25. Temurin/OpenJDK is distributed under GPLv2 with the Classpath Exception and includes additional third-party notices. The generated `runtime/legal/` directory is retained in the application; do not remove it. If using a different JDK, review that vendor's redistribution terms.
+Packaging builds a reduced runtime from the selected local JDK using `jlink`. CI selects Eclipse Temurin 25.0.5.1+2. Temurin/OpenJDK is distributed under GPLv2 with the Classpath Exception and includes additional third-party notices. The application keeps the generated `runtime/legal/` directory. The corresponding OpenJDK source is available next to the installers on the release page.
 
-This file is a source-project attribution overview, not a complete transitive license inventory for a binary release. Before publishing binaries, audit the exact packaged versions and distribute all required license/notice text and fulfill applicable source obligations. See the [release checklist](docs/releasing.md).
+The [release checklist](docs/releasing.md) covers verification of the packaged license notices and corresponding source.

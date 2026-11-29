@@ -1,6 +1,8 @@
 package app.forma.persistence;
 
 import app.forma.domain.*;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.*;
 import java.util.*;
 import org.springframework.jdbc.core.*;
@@ -9,9 +11,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class TaskRepository {
   private final JdbcTemplate jdbc;
+  private final ObjectMapper json;
 
-  public TaskRepository(JdbcTemplate jdbc, Migrations migrations) {
+  public TaskRepository(JdbcTemplate jdbc, Migrations migrations, ObjectMapper json) {
     this.jdbc = jdbc;
+    this.json = json;
   }
 
   private static LocalDate date(String value) {
@@ -37,7 +41,8 @@ public class TaskRepository {
               instant(r.getString("updated_at")),
               instant(r.getString("completed_at")),
               r.getLong("revision"),
-              r.getString("project_id"));
+              r.getString("project_id"),
+              checklist(r.getString("checklist_json")));
 
   public List<Task> list(String workspace) {
     return jdbc.query(
@@ -54,8 +59,8 @@ public class TaskRepository {
   public void insert(String workspace, Task t) {
     jdbc.update(
         "INSERT INTO"
-            + " tasks(id,workspace,title,notes,scheduled_date,deadline,priority,completed,estimate_minutes,created_at,updated_at,completed_at,revision,project_id)"
-            + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            + " tasks(id,workspace,title,notes,scheduled_date,deadline,priority,completed,estimate_minutes,created_at,updated_at,completed_at,revision,project_id,checklist_json)"
+            + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         t.id(),
         workspace,
         t.title(),
@@ -69,13 +74,14 @@ public class TaskRepository {
         text(t.updatedAt()),
         text(t.completedAt()),
         t.revision(),
-        t.projectId());
+        t.projectId(),
+        serialize(t.checklist()));
   }
 
   public boolean update(String workspace, Task t, long expected) {
     return jdbc.update(
             "UPDATE tasks SET"
-                + " title=?,notes=?,scheduled_date=?,deadline=?,priority=?,completed=?,estimate_minutes=?,updated_at=?,completed_at=?,revision=?,project_id=?"
+                + " title=?,notes=?,scheduled_date=?,deadline=?,priority=?,completed=?,estimate_minutes=?,updated_at=?,completed_at=?,revision=?,project_id=?,checklist_json=?"
                 + " WHERE workspace=? AND id=? AND revision=?",
             t.title(),
             t.notes(),
@@ -88,6 +94,7 @@ public class TaskRepository {
             text(t.completedAt()),
             t.revision(),
             t.projectId(),
+            serialize(t.checklist()),
             workspace,
             t.id(),
             expected)
@@ -107,6 +114,22 @@ public class TaskRepository {
         id,
         completed,
         now.toString());
+  }
+
+  private List<ChecklistItem> checklist(String value) {
+    try {
+      return List.copyOf(json.readValue(value, new TypeReference<List<ChecklistItem>>() {}));
+    } catch (Exception e) {
+      throw new IllegalStateException("Unable to read task checklist", e);
+    }
+  }
+
+  private String serialize(List<ChecklistItem> items) {
+    try {
+      return json.writeValueAsString(items);
+    } catch (Exception e) {
+      throw new IllegalArgumentException("Invalid task checklist", e);
+    }
   }
 
   private static String text(Object value) {

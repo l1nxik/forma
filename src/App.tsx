@@ -154,6 +154,16 @@ function WorkspaceApp({
   if (!data.ready || !snapshot) return <Startup data={data} />;
   const taskActions = {
     onOpen: openTask,
+    onChecklist: (task: Task, itemId: string) =>
+      void data.mutate('update', {
+        id: task.id,
+        body: {
+          ...inputOf(task),
+          checklist: task.checklist.map((item) =>
+            item.id === itemId ? { ...item, completed: !item.completed } : item,
+          ),
+        },
+      }),
     onToggle: (task: Task) =>
       void data.mutate('update', {
         id: task.id,
@@ -251,6 +261,7 @@ function WorkspaceApp({
             <div className="page-scroll" aria-busy={data.loading}>
               {view === 'today' && (
                 <Today
+                  data={data}
                   snapshot={snapshot}
                   date={date}
                   today={today}

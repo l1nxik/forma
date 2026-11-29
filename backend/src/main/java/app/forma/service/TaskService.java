@@ -56,7 +56,8 @@ public class TaskService {
             now,
             input.completed() ? now : null,
             0,
-            input.projectId());
+            input.projectId(),
+            checklist(input.checklist(), List.of()));
     repository.insert(workspace(workspace), task);
     repository.history(task.id(), task.completed(), now);
     return task;
@@ -84,11 +85,35 @@ public class TaskService {
             now,
             completedAt,
             previous.revision() + 1,
-            input.projectId());
+            input.projectId(),
+            checklist(input.checklist(), previous.checklist()));
     if (!repository.update(workspace, task, input.revision()))
       throw new ResponseStatusException(HttpStatus.CONFLICT, "conflict");
     if (previous.completed() != task.completed()) repository.history(id, task.completed(), now);
     return task;
+  }
+
+  private List<ChecklistItem> checklist(List<ChecklistItem> input, List<ChecklistItem> previous) {
+    if (input == null) return previous; // Preserve saved lists when an older client omits this field.
+    if (input.size() > 100)
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checklist.invalid");
+    Set<String> ids = new HashSet<>();
+    for (ChecklistItem item : input) {
+      if (item == null
+          || item.title() == null
+          || item.title().isBlank()
+          || item.title().length() > 300)
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checklist.invalid");
+      try {
+        if (!UUID.fromString(item.id()).toString().equalsIgnoreCase(item.id())
+            || !ids.add(item.id().toLowerCase(Locale.ROOT))) throw new IllegalArgumentException();
+      } catch (RuntimeException e) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "checklist.invalid");
+      }
+    }
+    return input.stream()
+        .map(item -> new ChecklistItem(item.id(), item.title().strip(), item.completed()))
+        .toList();
   }
 
   @Transactional

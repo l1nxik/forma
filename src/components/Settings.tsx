@@ -47,6 +47,22 @@ export function Settings({ data, onClose }: { data: AppData; onClose: () => void
             <option value="ru">Русский</option>
           </select>
         </div>
+        <label className="weekly-setting">
+          <input
+            type="checkbox"
+            checked={data.preferences.weeklyPlanning === 'true'}
+            disabled={data.pending}
+            onChange={(event) =>
+              void data.mutate('savePreferences', {
+                body: { weeklyPlanning: String(event.target.checked) },
+              })
+            }
+          />
+          <span>
+            <strong>{t('settings.weeklyPlanning')}</strong>
+            <small>{t('settings.weeklyPlanningHint')}</small>
+          </span>
+        </label>
         <h3 className="small-label">{t('settings.appearance')}</h3>
         {isMac && (
           <div className="transparency-setting">

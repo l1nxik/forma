@@ -15,6 +15,7 @@ const task = (id: string, completed = false): Task => ({
   updatedAt: '2026-11-15T00:00:00Z',
   completedAt: null,
   revision: 0,
+  checklist: [],
 });
 describe('explicit plans and task lists', () => {
   it('keeps manual plan order independently from priorities', () => {

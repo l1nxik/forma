@@ -185,7 +185,7 @@ class TaskApiTest {
   void migrationIsIdempotentAndForeignKeysEnabled() throws Exception {
     create("Keep me");
     new Migrations(jdbc, tx);
-    assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM schema_migrations", Integer.class));
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM schema_migrations", Integer.class));
     assertEquals(1, jdbc.queryForObject("PRAGMA foreign_keys", Integer.class));
     assertEquals("ok", jdbc.queryForObject("PRAGMA quick_check", String.class));
     assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM tasks", Integer.class));
@@ -358,5 +358,134 @@ class TaskApiTest {
     var loaded = json.readTree(call("GET", "/preferences", null, true, null).body());
     assertEquals("ru", loaded.get("language").asText());
     assertEquals("monokai", loaded.get("theme").asText());
+  }
+
+  @Test
+  void checklistRoundTripsAndLegacyUpdatesPreserveIt() throws Exception {
+    var input = task("Checklist");
+    var first = java.util.UUID.randomUUID().toString();
+    var second = java.util.UUID.randomUUID().toString();
+    input.put(
+        "checklist",
+        java.util.List.of(
+            Map.of("id", first, "title", "Read notes", "completed", false),
+            Map.of("id", second, "title", "Solve problems", "completed", false)));
+    var created = json.readTree(call("POST", "/tasks", input, true, null).body());
+    var path = "/tasks/" + created.get("id").asText();
+    assertEquals(2, created.get("checklist").size());
+    input.put(
+        "checklist",
+        java.util.List.of(
+            Map.of("id", second, "title", "Solve problems", "completed", true),
+            Map.of("id", first, "title", "Read notes", "completed", false)));
+    var updated = json.readTree(call("PUT", path, input, true, null).body());
+    assertEquals(second, updated.at("/checklist/0/id").asText());
+    assertTrue(updated.at("/checklist/0/completed").asBoolean());
+    assertEquals(409, call("PUT", path, input, true, null).statusCode());
+    input.remove("checklist");
+    input.put("revision", 1);
+    updated = json.readTree(call("PUT", path, input, true, null).body());
+    assertEquals(2, updated.get("checklist").size());
+    assertTrue(updated.at("/checklist/0/completed").asBoolean());
+    input.put("revision", 2);
+    input.put("checklist", java.util.List.of());
+    updated = json.readTree(call("PUT", path, input, true, null).body());
+    assertTrue(updated.get("checklist").isEmpty());
+  }
+
+  @Test
+  void invalidChecklistCannotPartiallyUpdateTask() throws Exception {
+    var created = create("Original");
+    var input = task("Unwanted change");
+    var id = java.util.UUID.randomUUID().toString();
+    var duplicate = Map.of("id", id, "title", "Step", "completed", false);
+    input.put("checklist", java.util.List.of(duplicate, duplicate));
+    assertEquals(
+        400, call("PUT", "/tasks/" + created.get("id").asText(), input, true, null).statusCode());
+    input.put("checklist", java.util.List.of(Map.of("id", id, "title", " ", "completed", false)));
+    assertEquals(400, call("POST", "/tasks", input, true, null).statusCode());
+    input.put(
+        "checklist",
+        java.util.List.of(Map.of("id", "not-a-uuid", "title", "Step", "completed", false)));
+    assertEquals(400, call("POST", "/tasks", input, true, null).statusCode());
+    var saved = json.readTree(call("GET", "/tasks", null, true, null).body());
+    assertEquals(1, saved.size());
+    assertEquals("Original", saved.get(0).get("title").asText());
+    assertTrue(saved.get(0).get("checklist").isEmpty());
+  }
+
+  @Test
+  void weeklyViewReadsTheSameDayPlansAcrossYearBoundary() throws Exception {
+    var empty = json.readTree(call("GET", "/plans/2027-01-01/week", null, true, null).body());
+    assertEquals(7, empty.size());
+    assertEquals("2026-12-28", empty.get(0).get("date").asText());
+    assertEquals("2027-01-03", empty.get(6).get("date").asText());
+    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM day_plans", Integer.class));
+    var a = create("Monday");
+    var b = create("Sunday");
+    var monday = java.util.List.of(a.get("id").asText(), b.get("id").asText());
+    assertEquals(
+        200,
+        call("PUT", "/plans/2026-12-28", Map.of("revision", -1, "taskIds", monday), true, null)
+            .statusCode());
+    assertEquals(
+        200,
+        call(
+                "PUT",
+                "/plans/2027-01-03",
+                Map.of("revision", -1, "taskIds", java.util.List.of(b.get("id").asText())),
+                true,
+                null)
+            .statusCode());
+    var week = json.readTree(call("GET", "/plans/2027-01-03/week", null, true, null).body());
+    assertEquals(json.valueToTree(monday), week.get(0).get("taskIds"));
+    assertEquals(b.get("id").asText(), week.get(6).at("/taskIds/0").asText());
+    assertFalse(week.get(1).get("exists").asBoolean());
+  }
+
+  @Test
+  void finishedFocusCannotBeEditedAndDeletionRequiresTimeZone() throws Exception {
+    var started = json.readTree(call("POST", "/focus", Map.of("kind", "work"), true, null).body());
+    var path = "/focus/" + started.get("id").asText();
+    assertEquals(200, call("POST", path + "/stop", Map.of("revision", 0), true, null).statusCode());
+    assertEquals(
+        405,
+        call(
+                "PUT",
+                path,
+                Map.of(
+                    "startedAt",
+                    "2026-01-01T00:00:00Z",
+                    "endedAt",
+                    "2026-01-01T01:00:00Z",
+                    "revision",
+                    1),
+                true,
+                null)
+            .statusCode());
+    assertEquals(400, call("DELETE", path + "?revision=1", null, true, null).statusCode());
+    assertEquals(
+        400, call("DELETE", path + "?revision=1&zone=invalid", null, true, null).statusCode());
+    assertEquals(200, call("DELETE", path + "?revision=1&zone=UTC", null, true, null).statusCode());
+    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM focus_sessions", Integer.class));
+  }
+
+  @Test
+  void weeklyPlanningIsOptionalAndNeverCreatesPlansOnEnable() throws Exception {
+    var prefs = json.readTree(call("GET", "/preferences", null, true, null).body());
+    assertEquals("false", prefs.get("weeklyPlanning").asText());
+    assertEquals(
+        200,
+        call("PUT", "/preferences", Map.of("weeklyPlanning", "true"), true, null).statusCode());
+    assertEquals(
+        "true",
+        json.readTree(call("GET", "/preferences", null, true, null).body())
+            .get("weeklyPlanning")
+            .asText());
+    assertEquals(
+        400,
+        call("PUT", "/preferences", Map.of("weeklyPlanning", "sometimes"), true, null)
+            .statusCode());
+    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM day_plans", Integer.class));
   }
 }

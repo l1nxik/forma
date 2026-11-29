@@ -2,6 +2,8 @@
 @import './navigation.css';
 @import './controls.css';
 @import './planner.css';
+@import './week.css';
+@import './checklist.css';
 @import './tasks.css';
 @import './projects.css';
 @import './focus.css';

@@ -14,22 +14,24 @@ Keep university subjects, personal projects, and everyday tasks in one place. Ch
 
 - **Plan your day.** Select tasks yourself or generate a suggestion from deadlines and priorities. Review and reorder the plan before saving it.
 - **Organize projects and subjects.** Nest subjects inside a study project; see tasks across the whole project or one subject.
+- **Break work into steps.** Add an ordered checklist to a task and check steps directly in the task list.
+- **See your week when you need it.** Enable weekly planning in Settings for a seven-day view of the same daily plans. It is off by default.
 - **Keep deadlines visible.** Use the deadline calendar, priorities, search, and active/completed task filters.
 - **Track focused work.** Run a general, project, or task timer. Pause, resume, take a timed break, and recover an active session after restarting.
-- **Review your activity.** Daily totals, editable session history, project statistics, and an annual activity heatmap.
+- **Review your activity.** Daily totals, read-only past sessions, project statistics, and an annual activity heatmap. Completed sessions started today can be deleted; recorded times cannot be edited.
 - **Make it yours.** English and Russian, 17 color themes, a compact sidebar, navigation history, and keyboard shortcuts. Optional native sidebar glass on macOS.
 
 ## Platform status
 
-Forma is an early preview, currently version **0.2.0**.
+Forma is an early preview, currently version **0.3.0**.
 
-| Platform                      | Package                     | Status                                                                        |
-| ----------------------------- | --------------------------- | ----------------------------------------------------------------------------- |
-| macOS, Apple Silicon          | `Forma-macos-arm64.zip`     | Built and tested locally; ad-hoc signed, not notarized                        |
-| Windows, x64                  | `Forma_0.2.0_x64-setup.exe` | Build scripts and CI prepared; first Windows build and manual testing pending |
-| Intel Mac, Windows ARM, Linux | —                           | No release package maintained yet                                             |
+| Platform                      | Package                     | Status                                                 |
+| ----------------------------- | --------------------------- | ------------------------------------------------------ |
+| macOS, Apple Silicon          | `Forma-macos-arm64.zip`     | Built and tested locally; ad-hoc signed, not notarized |
+| Windows, x64                  | `Forma_0.3.0_x64-setup.exe` | Preview build. See Actions for build verification      |
+| Intel Mac, Windows ARM, Linux | —                           | No release package maintained yet                      |
 
-Source availability does not mean a downloadable release has already been published. Once a release is published, use the repository's **Releases** page. Maintainer builds are also available as artifacts of successful **Desktop builds** runs in Actions.
+Download the preview packages from [GitHub Releases](https://github.com/l1nxik/forma/releases). Maintainer builds are also available as artifacts of successful **Desktop builds** runs in Actions.
 
 ### macOS
 
@@ -39,7 +41,7 @@ The preview does not have an Apple Developer ID signature or notarization. Downl
 
 ### Windows
 
-Run the x64 setup executable. It installs for the current user. The installer includes a WebView2 bootstrapper; if WebView2 is missing, its initial download needs internet. Java is bundled. Windows builds currently have no publisher code signature and may trigger SmartScreen.
+Run the x64 setup executable. It installs for the current user and downloads WebView2 if it is missing. Java is bundled. Windows builds currently have no publisher code signature and may trigger SmartScreen.
 
 ## Your data
 

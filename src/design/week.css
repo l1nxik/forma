@@ -1,0 +1,147 @@
+.week-page {
+  max-width: none;
+}
+.week-navigation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+.week-navigation strong {
+  font-size: 12px;
+  font-weight: 550;
+}
+.week-board {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(130px, 1fr));
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  align-items: start;
+}
+.week-day {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  min-height: 220px;
+  overflow: hidden;
+}
+.week-day.is-today {
+  border-color: var(--accent);
+}
+.week-day-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sidebar);
+}
+.week-day-heading > div {
+  display: grid;
+  gap: 3px;
+}
+.week-day-heading span {
+  font-size: 10px;
+  color: var(--secondary);
+}
+.week-day-heading strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.week-day.is-today .week-day-heading strong {
+  color: var(--accent);
+}
+.week-day-tasks {
+  padding: 8px 5px;
+  min-height: 116px;
+}
+.week-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 7px 5px;
+  border-radius: 10px;
+}
+.week-task:hover {
+  background: var(--hover);
+}
+.week-task > .task-checkbox {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.week-task-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  display: grid;
+  gap: 5px;
+  color: var(--text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.week-task-title small {
+  font-size: 10px;
+  color: var(--secondary);
+}
+.week-task.is-completed .week-task-title > span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.week-empty {
+  margin: 9px 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.week-edit {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: calc(100% - 12px);
+  margin: 0 6px 7px;
+  padding: 7px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--secondary);
+  text-align: left;
+  font-size: 11px;
+}
+.week-edit:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+@media (max-width: 1000px) {
+  .week-board {
+    grid-template-columns: repeat(7, minmax(170px, 1fr));
+  }
+}
+
+.weekly-setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 0 20px;
+}
+.weekly-setting > input {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+.weekly-setting > span {
+  display: grid;
+  gap: 5px;
+}
+.weekly-setting strong {
+  font-size: 12px;
+  font-weight: 550;
+}
+.weekly-setting small {
+  font-size: 11px;
+  color: var(--secondary);
+}

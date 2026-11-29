@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import type { AppData } from '../state/useWorkspace';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { Week } from './Week';
 import { ChevronLeft, ChevronRight, ListPlus, Plus } from 'lucide-react';
 import type { WorkspaceSnapshot } from '../api/client';
 import { useI18n } from '../i18n';
@@ -7,6 +11,7 @@ import { TaskList, type TaskActions } from '../components/TaskList';
 import { useElapsed } from '../state/useElapsed';
 import { DeadlineCalendar } from '../components/DeadlineCalendar';
 export function Today({
+  data,
   snapshot,
   date,
   today,
@@ -17,6 +22,7 @@ export function Today({
   onNew,
   ...actions
 }: TaskActions & {
+  data: AppData;
   snapshot: WorkspaceSnapshot;
   date: string;
   today: string;
@@ -27,6 +33,7 @@ export function Today({
   onNew: () => void;
 }) {
   const { t, date: formatDate, duration } = useI18n();
+  const [period, setPeriod] = useState<'day' | 'week'>('day');
   const tasks = planTasks(snapshot.tasks, snapshot.plan.taskIds),
     done = tasks.filter((task) => task.completed).length;
   const completed = completedOn(snapshot.tasks, date);
@@ -38,6 +45,43 @@ export function Today({
       ? Math.max(0, elapsed - snapshot.focus.active.elapsedMilliseconds)
       : 0;
   const total = snapshot.dayStatistics.totalMilliseconds + extra;
+  const controls = (
+    <div className="heading-actions">
+      {data.preferences.weeklyPlanning === 'true' && (
+        <SegmentedControl
+          label={t('week.period')}
+          value={period}
+          onChange={setPeriod}
+          disabled={busy}
+          options={[
+            { value: 'day', label: t('week.day') },
+            { value: 'week', label: t('week.week') },
+          ]}
+        />
+      )}
+      <button className="button primary" disabled={busy} onClick={onNew}>
+        <Plus size={16} />
+        {t('common.newTask')}
+      </button>
+    </div>
+  );
+  if (period === 'week' && data.preferences.weeklyPlanning === 'true')
+    return (
+      <main className="page week-page">
+        <header className="page-heading">
+          <h1>{t('week.title')}</h1>
+          {controls}
+        </header>
+        <Week
+          data={data}
+          date={date}
+          today={today}
+          onDate={onDate}
+          onOpen={actions.onOpen}
+          onToggle={actions.onToggle}
+        />
+      </main>
+    );
   return (
     <main className="page today-page">
       <div className="today-layout">
@@ -49,10 +93,7 @@ export function Today({
               </div>
               <h1>{date === today ? t('today.title') : formatDate(date)}</h1>
             </div>
-            <button className="button primary" disabled={busy} onClick={onNew}>
-              <Plus size={16} />
-              {t('common.newTask')}
-            </button>
+            {controls}
           </header>
           <div className="day-navigation">
             <div className="date-control">

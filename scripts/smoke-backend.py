@@ -2,6 +2,7 @@
 """Exercise the packaged Java runtime with disposable SQLite, never user data."""
 
 from contextlib import closing, contextmanager
+from collections import deque
 import argparse
 import datetime as dt
 import json
@@ -11,11 +12,13 @@ import queue
 import secrets
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 
 class Api:
@@ -60,9 +63,11 @@ def running_backend(home, directory, token, launcher=None):
         text=True,
     )
     lines = queue.Queue()
+    recent = deque(maxlen=40)
 
     def read_output():
         for line in process.stdout:
+            recent.append(line.rstrip())
             lines.put(line)
         lines.put(None)
 
@@ -75,7 +80,7 @@ def running_backend(home, directory, token, launcher=None):
             except queue.Empty as error:
                 raise RuntimeError("Packaged backend startup timed out") from error
             if line is None:
-                raise RuntimeError("Packaged Java exited before readiness")
+                raise RuntimeError("Packaged Java exited before readiness:\n" + "\n".join(recent))
             if line.startswith("FORMA_READY:"):
                 yield Api(int(line.partition(":")[2].strip()), token)
                 break
@@ -89,7 +94,8 @@ def running_backend(home, directory, token, launcher=None):
             raise AssertionError("Parent EOF did not stop Java") from error
         finally:
             process.stdout.close()
-        assert code == 0, f"Unexpected backend exit {code}"
+        if sys.exc_info()[0] is None:
+            assert code == 0, f"Unexpected backend exit {code}"
 
 
 def verify(home, directory, launcher=None):
@@ -98,6 +104,12 @@ def verify(home, directory, launcher=None):
     statistics_path = f"/focus/statistics?from={today}&to={today}&zone=UTC"
     with running_backend(home, directory, token, launcher) as api:
         assert api.call("GET", "/tasks") == []
+        assert api.call("GET", "/projects") == []
+        assert api.call("GET", f"/plans/{today}")["exists"] is False
+        assert all(not plan["exists"] for plan in api.call("GET", f"/plans/{today}/week"))
+        focus = api.call("GET", "/focus")
+        assert focus["active"] is None and focus["sessions"] == []
+        assert api.call("GET", "/preferences")["weeklyPlanning"] == "false"
         try:
             api.call("GET", "/tasks", auth=False)
             raise AssertionError("Unauthenticated request succeeded")
@@ -116,6 +128,7 @@ def verify(home, directory, launcher=None):
             "deadline": str(today + dt.timedelta(days=5)), "priority": "high",
             "completed": False, "estimateMinutes": 0, "revision": 0,
             "projectId": subject["id"],
+            "checklist": [{"id": str(uuid.uuid4()), "title": "Read notes", "completed": False}],
         })
         api.call("PUT", f"/plans/{today}", {"revision": -1, "taskIds": [task["id"]]})
         session = api.call("POST", "/focus", {"kind": "work", "taskId": task["id"]})
@@ -126,6 +139,11 @@ def verify(home, directory, launcher=None):
         tasks = api.call("GET", "/tasks")
         assert len(tasks) == 1 and tasks[0]["id"] == task["id"]
         assert tasks[0]["scheduledDate"] is None
+        assert tasks[0]["checklist"][0]["title"] == "Read notes"
+        assert tasks[0]["checklist"][0]["completed"] is False
+        week = api.call("GET", f"/plans/{today}/week")
+        assert len(week) == 7
+        assert next(plan for plan in week if plan["date"] == str(today))["taskIds"] == [task["id"]]
         assert api.call("GET", f"/plans/{today}")["taskIds"] == [task["id"]]
         projects = api.call("GET", "/projects")
         assert any(project["id"] == subject["id"] and project["parentId"] == root["id"]
@@ -143,13 +161,20 @@ def verify(home, directory, launcher=None):
         assert statistics["totalMilliseconds"] == finished["elapsedMilliseconds"]
         assert statistics["tasks"][task["id"]] == finished["elapsedMilliseconds"]
         rest = api.call("POST", "/focus", {"kind": "break", "targetSeconds": 60})
-        api.call("POST", f"/focus/{rest['id']}/stop", {"revision": 0})
+        ended_break = api.call("POST", f"/focus/{rest['id']}/stop", {"revision": 0})
+        try:
+            api.call("PUT", f"/focus/{rest['id']}", {"startedAt": rest["startedAt"], "endedAt": ended_break["endedAt"], "revision": ended_break["revision"]})
+            raise AssertionError("Recorded focus could be edited")
+        except urllib.error.HTTPError as error:
+            assert error.code == 405
+        api.call("DELETE", f"/focus/{rest['id']}?revision={ended_break['revision']}&zone=UTC")
         assert api.call("GET", statistics_path)["totalMilliseconds"] == statistics["totalMilliseconds"]
-        api.call("PUT", "/preferences", {"glassTransparency": "40"})
+        api.call("PUT", "/preferences", {"glassTransparency": "40", "weeklyPlanning": "true"})
+        assert api.call("GET", "/preferences")["weeklyPlanning"] == "true"
         assert api.call("GET", "/preferences")["glassTransparency"] == "40"
         with closing(sqlite3.connect(directory / "forma.sqlite")) as database:
             assert database.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-            assert database.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 3
+            assert database.execute("SELECT count(*) FROM schema_migrations").fetchone()[0] == 4
         snapshots = list((directory / "Backups").glob("*.sqlite"))
         assert snapshots
         with closing(sqlite3.connect(snapshots[0])) as backup:
@@ -166,7 +191,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="forma-smoke-") as scratch:
         verify(home, Path(scratch), launcher)
     print("PASS: bundled Java, auth, hierarchy, plan, Focus recovery, pause/resume, "
-          "statistics, preferences, backup and EOF shutdown")
+          "checklist, weekly plans, read-only focus, statistics, preferences, backup and EOF shutdown")
 
 
 if __name__ == "__main__":

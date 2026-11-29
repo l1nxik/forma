@@ -168,14 +168,12 @@ class FocusServiceTest {
   }
 
   @Test
-  void sessionCorrectionAndDeleteRecomputeStatistics() {
+  void deletingTodayRecomputesStatisticsAndRejectsStaleRevision() {
     var s = focus.start("personal", "work", null, null, null);
     clock.advance(600);
     focus.transition("personal", s.id(), "stop", 0);
-    s = focus.edit("personal", s.id(), clock.instant().minusSeconds(120), clock.instant(), 1);
-    assertEquals(120000, s.elapsedMilliseconds());
     assertEquals(
-        120000,
+        600000,
         stats
             .get(
                 "personal",
@@ -183,8 +181,55 @@ class FocusServiceTest {
                 LocalDate.parse("2026-11-15"),
                 ZoneOffset.UTC)
             .totalMilliseconds());
-    focus.delete("personal", s.id(), 2);
+    assertThrows(
+        org.springframework.web.server.ResponseStatusException.class,
+        () -> focus.delete("personal", s.id(), 0, ZoneOffset.UTC));
+    focus.delete("personal", s.id(), 1, ZoneOffset.UTC);
     assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM focus_segments", Integer.class));
+    assertEquals(
+        0,
+        stats
+            .get(
+                "personal",
+                LocalDate.parse("2026-11-15"),
+                LocalDate.parse("2026-11-15"),
+                ZoneOffset.UTC)
+            .totalMilliseconds());
+  }
+
+  @Test
+  void pastSessionsAndActiveTimersCannotBeDeleted() {
+    var s = focus.start("personal", "work", null, null, null);
+    assertThrows(
+        org.springframework.web.server.ResponseStatusException.class,
+        () -> focus.delete("personal", s.id(), 0, ZoneOffset.UTC));
+    clock.advance(60);
+    focus.transition("personal", s.id(), "stop", 0);
+    clock.advance(86400);
+    var error =
+        assertThrows(
+            org.springframework.web.server.ResponseStatusException.class,
+            () -> focus.delete("personal", s.id(), 1, ZoneOffset.UTC));
+    assertEquals("focus.pastSession", error.getReason());
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM focus_sessions", Integer.class));
+  }
+
+  @Test
+  void deletionUsesLocalStartDateAcrossMidnightAndDaylightSaving() {
+    clock.value = Instant.parse("2026-11-15T20:59:00Z");
+    var s = focus.start("personal", "work", null, null, null);
+    clock.advance(120);
+    focus.transition("personal", s.id(), "stop", 0);
+    assertThrows(
+        org.springframework.web.server.ResponseStatusException.class,
+        () -> focus.delete("personal", s.id(), 1, ZoneId.of("Europe/Moscow")));
+    focus.delete("personal", s.id(), 1, ZoneOffset.UTC);
+    clock.value = Instant.parse("2026-11-01T05:30:00Z");
+    var dst = focus.start("personal", "work", null, null, null);
+    clock.advance(3600);
+    focus.transition("personal", dst.id(), "stop", 0);
+    focus.delete("personal", dst.id(), 1, ZoneId.of("America/New_York"));
+    assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM focus_sessions", Integer.class));
   }
 
   @Test

@@ -3,6 +3,11 @@ export type Workspace = 'personal';
 export type Language = 'en' | 'ru';
 export type Priority = 'none' | 'low' | 'medium' | 'high';
 export type View = 'today' | 'tasks' | 'projects' | 'focus';
+export interface ChecklistItem {
+  id: string;
+  title: string;
+  completed: boolean;
+}
 export interface Task {
   id: string;
   title: string;
@@ -17,6 +22,7 @@ export interface Task {
   completedAt: string | null;
   revision: number;
   projectId: string | null;
+  checklist: ChecklistItem[];
 }
 export type TaskInput = Pick<
   Task,
@@ -29,6 +35,7 @@ export type TaskInput = Pick<
   | 'estimateMinutes'
   | 'revision'
   | 'projectId'
+  | 'checklist'
 >;
 export interface Project {
   id: string;
@@ -85,6 +92,7 @@ export interface Preferences {
   breakMinutes: string;
   sidebarCollapsed: string;
   glassTransparency: string;
+  weeklyPlanning: string;
 }
 export interface WorkspaceSnapshot {
   tasks: Task[];
@@ -109,7 +117,6 @@ export type MutationOperation =
   | 'pauseFocus'
   | 'resumeFocus'
   | 'stopFocus'
-  | 'editSession'
   | 'deleteSession'
   | 'savePreferences';
 export type ApiOperation =
@@ -118,6 +125,7 @@ export type ApiOperation =
   | 'list'
   | 'projects'
   | 'plan'
+  | 'weekPlan'
   | 'suggestPlan'
   | 'focus'
   | 'statistics'
@@ -151,6 +159,7 @@ export const inputOf = (task: Task): TaskInput => ({
   estimateMinutes: task.estimateMinutes,
   revision: task.revision,
   projectId: task.projectId,
+  checklist: task.checklist,
 });
 export const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 

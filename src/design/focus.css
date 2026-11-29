@@ -172,11 +172,7 @@
   font-size: 12px;
   padding: 35px 0;
 }
-.session-editor-label {
-  font-size: 14px;
-  font-weight: 550;
-  margin-bottom: 25px;
-}
+
 .statistics-toolbar {
   display: flex;
   justify-content: space-between;

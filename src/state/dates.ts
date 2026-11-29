@@ -11,3 +11,9 @@ export function addDays(value: string, days: number): string {
   d.setDate(d.getDate() + days);
   return localDate(d);
 }
+
+export function weekDates(value: string): string[] {
+  const weekday = parseDate(value).getDay();
+  const monday = addDays(value, -((weekday + 6) % 7));
+  return Array.from({ length: 7 }, (_, day) => addDays(monday, day));
+}

@@ -1,17 +1,19 @@
-import { Coffee, Pencil, Timer } from 'lucide-react';
+import { Coffee, Trash2, Timer } from 'lucide-react';
 import type { FocusSession, Project } from '../../api/client';
 import { useI18n } from '../../i18n';
 import { localDate } from '../../state/dates';
 export function SessionHistory({
   sessions,
   projects,
-  onEdit,
+  onDelete,
   busy,
+  today,
 }: {
   sessions: FocusSession[];
   projects: Project[];
-  onEdit: (session: FocusSession) => void;
+  onDelete: (session: FocusSession) => void;
   busy: boolean;
+  today: string;
 }) {
   const { t, date, time, duration } = useI18n();
   return (
@@ -53,14 +55,16 @@ export function SessionHistory({
                 <strong className="history-duration">
                   {duration(session.elapsedMilliseconds)}
                 </strong>
-                <button
-                  className="icon-button"
-                  aria-label={t('focus.editSession')}
-                  disabled={busy}
-                  onClick={() => onEdit(session)}
-                >
-                  <Pencil size={14} />
-                </button>
+                {localDate(new Date(session.startedAt)) === today && (
+                  <button
+                    className="icon-button"
+                    aria-label={t('focus.deleteSession')}
+                    disabled={busy}
+                    onClick={() => onDelete(session)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
             );
           })}

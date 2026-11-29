@@ -179,27 +179,13 @@ public class FocusService {
   }
 
   @Transactional
-  public FocusSession edit(String workspace, String id, Instant start, Instant end, long revision) {
+  public void delete(String workspace, String id, long revision, ZoneId zone) {
     TaskService.workspace(workspace);
     FocusSession session = require(workspace, id, clock.instant());
     checkRevision(session, revision);
     if (!session.state().equals("completed")) throw error(HttpStatus.CONFLICT, "focus.state");
-    if (start == null
-        || end == null
-        || !end.isAfter(start)
-        || Duration.between(start, end).compareTo(Duration.ofDays(7)) > 0
-        || end.isAfter(clock.instant().plusSeconds(5)))
-      throw error(HttpStatus.BAD_REQUEST, "focus.invalidTime");
-    if (!repository.edit(workspace, session, start, end))
-      throw error(HttpStatus.CONFLICT, "conflict");
-    return require(workspace, id, clock.instant());
-  }
-
-  @Transactional
-  public void delete(String workspace, String id, long revision) {
-    TaskService.workspace(workspace);
-    FocusSession session = require(workspace, id, clock.instant());
-    checkRevision(session, revision);
+    if (!session.startedAt().atZone(zone).toLocalDate().equals(LocalDate.now(clock.withZone(zone))))
+      throw error(HttpStatus.FORBIDDEN, "focus.pastSession");
     if (!repository.delete(workspace, session)) throw error(HttpStatus.CONFLICT, "focus.state");
   }
 }
